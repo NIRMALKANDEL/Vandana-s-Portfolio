@@ -10,7 +10,8 @@ const csp = [
   "font-src 'self'",
   "connect-src 'self' https://api.cloudinary.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
   "frame-src 'none'",
-  "frame-ancestors 'none'",
+  // Only Nirmal's own sites (the WebPitch / NirmalBuilds demo page) may show the public pages in a frame.
+  "frame-ancestors 'self' https://nirmalbuilds.com https://www.nirmalbuilds.com https://webpitch.vercel.app",
   "base-uri 'self'",
   "form-action 'self' https://accounts.google.com",
   "object-src 'none'",
@@ -19,11 +20,17 @@ const csp = [
   ...(isDev || !(process.env.NEXT_PUBLIC_SITE_URL || "").startsWith("https") ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
+// The writing desk and auth/API routes can never be framed by anyone.
+const lockedCsp = csp.replace(/frame-ancestors [^;]+/, "frame-ancestors 'none'");
+const lockedHeaders = [
+  { key: "Content-Security-Policy", value: lockedCsp },
+  { key: "X-Frame-Options", value: "DENY" },
+];
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
@@ -64,6 +71,9 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       { source: "/desk/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       { source: "/desk", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      { source: "/desk", headers: lockedHeaders },
+      { source: "/desk/:path*", headers: lockedHeaders },
+      { source: "/api/:path*", headers: lockedHeaders },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Service-Worker-Allowed", value: "/" }] },
     ];
   },
